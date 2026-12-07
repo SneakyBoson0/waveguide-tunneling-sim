@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wgsim"
+version = "0.1.0"
+description = "Evanescent-wave tunneling through left-handed media: waveguide and slab lens"
+requires-python = ">=3.10"
+dependencies = ["numpy>=2.0", "scipy>=1.10", "matplotlib>=3.7"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: FDFD tests that take a few seconds each"]
