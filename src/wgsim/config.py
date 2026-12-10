@@ -1,4 +1,4 @@
-"""Physical constants and the three parameter sets used to replicate tha papers results.
+"""Physical constants and the three parameter sets used to replicate tha papers' results.
 
 All lengths are in meters and all frequencies in hertz, except for the lens, which is
 written in units of the free-space wavelength (lambda = 1) following the convention of 
