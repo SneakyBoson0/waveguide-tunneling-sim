@@ -9,7 +9,8 @@ import numpy as np
 import pytest
 
 from wgsim import layers
-from wgsim.config import EXPERIMENT, Z0
+from wgsim import materials as M
+from wgsim.config import EXPERIMENT, Z0, IDEAL
 from wgsim.layers import Section
 
 
@@ -73,3 +74,118 @@ def test_lhm_has_same_alpha_as_vacuum():
     a1, Z1 = layers.te10_alpha_Z(5e9, Section(24e-3, eps=-1, mu_xx=-1, mu_yy=-1))
     assert a1 == pytest.approx(a0)
     assert Z1 == pytest.approx(-Z0_)
+
+
+# ---- Cascade of sections: acceptance tests (Baena et al. Figs. 2, 3 and 9) ----
+
+
+def ideal_device(m3):
+    """Ideal device of Baena et al. Fig. 2a, with section 3 filled with eps = mu = m3.
+
+    Feeds filled with eps_feed = 2, empty sections l2 = l4 = 15 mm and l3 = 30 mm, all 24 mm wide.
+    """
+    p = IDEAL
+    return [Section(p.a, eps=p.eps_feed), Section(p.a, p.l2),
+            Section(p.a, p.l3, m3, m3, m3), Section(p.a, p.l4), Section(p.a, eps=p.eps_feed)]
+
+
+def experiment_device(f, m=3):
+    """Measured device at frequency f: empty feeds of width a_feed, then l2, m cells of
+    metamaterial (eps_mtm, mu_xx from Eq. (9), mu_yy = 1) and l4 in the 24 mm guide."""
+    p = EXPERIMENT
+    l2, l3, l4 = p.lengths(m)
+    return [Section(p.a_feed), Section(p.a, l2), Section(p.a, l3, p.eps_mtm, M.mu_xx_lorentz(f)),
+            Section(p.a, l4), Section(p.a_feed)]
+
+
+def test_perfect_tunneling():
+    """Ideal device with eps = mu = -1 in section 3, at 5 GHz (everything between the feeds in cutoff).
+
+    Z3 = Z2 = Z4 and alpha2 l2 + alpha3 l3 + alpha4 l4 = 0 (l3 = l2 + l4), so the matching
+    conditions of Baena Eq. (6) hold and the evanescent wave is fully restored: |T| = 1, R = 0.
+    """
+    T, R = layers.transmission(IDEAL.f, ideal_device(-1))
+    assert abs(T) == pytest.approx(1.0, abs=1e-9)
+    assert abs(R) < 1e-9
+
+
+def test_empty_section_3():
+    """Same device with section 3 empty: 60 mm of guide in cutoff, so the wave just decays.
+
+    |T| = 0.0179 is the reference that shows the amplification in test_perfect_tunneling
+    comes from the left-handed section.
+    """
+    assert abs(layers.transmission(IDEAL.f, ideal_device(1))[0]) == pytest.approx(0.0179, abs=5e-4)
+
+
+@pytest.mark.parametrize("delta, T", [(0.01, 0.861), (0.1, 0.287)])
+def test_losses(delta, T):
+    """Lossy left-handed section, eps = mu = -1 + i delta (Baena Fig. 3).
+
+    Losses break the exact cancellation of the exponentials, and |T| drops fast with delta:
+    0.861 for delta = 0.01 and 0.287 for delta = 0.1.
+    """
+    m3 = M.lossy_lhm(delta)
+    assert abs(layers.transmission(IDEAL.f, ideal_device(m3))[0]) == pytest.approx(T, abs=2e-3)
+
+
+def test_energy_balance_lossless():
+    """Energy conservation in the measured device at 5.55 GHz (inside the mu_xx < 0 band).
+
+    Without losses, and with equal input and output guides, |T|^2 + |R|^2 = 1. This checks
+    the interface relation (continuity of E and H_x) and the impedance ratios.
+    """
+    T, R = layers.transmission(5.55e9, experiment_device(5.55e9))
+    assert abs(T) ** 2 + abs(R) ** 2 == pytest.approx(1.0, abs=1e-9)
+
+
+def test_branch_independence(monkeypatch):
+    """The result must not depend on which root of alpha is taken.
+
+    In the metamaterial section the root is swapped, alpha -> -alpha and with it Z -> -Z.
+    That only exchanges the roles of A and B, so T must stay the same. This is what lets us
+    keep the default root everywhere, even though the matching conditions are written with
+    the other one.
+    """
+    f = 5.55e9
+    secs = experiment_device(f)
+    T1 = layers.transmission(f, secs)[0]
+    original = layers.te10_alpha_Z
+
+    def flipped(fr, sec):
+        alpha, Z = original(fr, sec)
+        return (-alpha, -Z) if sec.eps == EXPERIMENT.eps_mtm else (alpha, Z)
+
+    monkeypatch.setattr(layers, "te10_alpha_Z", flipped)
+    T2 = layers.transmission(f, secs)[0]
+    assert abs(T1 - T2) < 1e-10
+
+
+def test_long_section_does_not_overflow():
+    """2 m of empty guide in cutoff at 5 GHz between two eps = 2 feeds.
+
+    There exp(alpha l) ~ 1e68, and its square in the energy terms ~ 1e136, so a transfer-matrix
+    product breaks for slightly longer sections. The ratio method only uses exp(-alpha l), so
+    no floating-point error is raised, T is finite and tiny, and almost all the power is
+    reflected (|R| = 1).
+    """
+    p = IDEAL
+    secs = [Section(p.a, eps=2), Section(p.a, 2.0), Section(p.a, eps=2)]
+    with np.errstate(all="raise"):
+        T, R = layers.transmission(p.f, secs)
+    assert np.isfinite(T) and abs(T) < 1e-30
+    assert abs(R) == pytest.approx(1.0, abs=1e-12)
+
+
+def test_double_peak_m3():
+    """Measured device with m = 3 cells, swept from 5.45 to 5.65 GHz in 50 kHz steps (Baena Fig. 9).
+
+    The two matching conditions are met at different frequencies, so instead of one
+    perfect peak there are two with |S21| close to 1, at about 5.520 and 5.593 GHz (34.85 mm feeds).
+    """
+    fs = np.linspace(5.45e9, 5.65e9, 4001)
+    s = np.array([abs(layers.transmission(f, experiment_device(f))[0]) for f in fs])
+    is_peak = (s[1:-1] > s[:-2]) & (s[1:-1] > s[2:]) & (s[1:-1] > 0.9)
+    peaks = fs[1:-1][is_peak] / 1e9
+    assert len(peaks) == 2
+    assert peaks == pytest.approx([5.520, 5.594], abs=3e-3)

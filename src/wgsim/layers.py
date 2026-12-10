@@ -12,6 +12,7 @@ with s measured from the left end of the section.
 """
 
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 
@@ -21,8 +22,8 @@ from .config import C0, MU0
 @dataclass(frozen=True)
 class Section:
     """A piece of guide. For the first and last sections the length is ignored (semi-infinite)."""
-    a: float               # width, m
-    length: float = 0.0    # m
+    a: float               # width [ m ]
+    length: float = 0.0    # [ m ]
     eps: complex = 1.0
     mu_xx: complex = 1.0
     mu_yy: complex = 1.0
@@ -51,3 +52,76 @@ def te10_alpha_Z(f, sec):
 def cutoff_frequency(a, eps=1.0, mu=1.0):
     """First cutoff of a guide of width a filled with an isotropic medium: c / (2 a sqrt(eps mu))."""
     return C0 / ( 2 * a * np.sqrt( eps * mu ) )
+
+
+def _interface(r, gamma_next):
+    """Interface between section i (left) and j (right), with r = Z_i / Z_j.
+
+    Continuity of E and H_x gives, for the forward and backward amplitudes a, b at the right
+    end of i and A, B at the left end of j,
+        a = (A (1 + r) + B (1 - r)) / 2,    b = (A (1 - r) + B (1 + r)) / 2.
+    With gamma_next = B / A this returns b / a and A / a.
+    """
+    den = (1 + r) + (1 - r) * gamma_next
+    return ((1 - r) + (1 + r) * gamma_next) / den, 2 / den
+
+
+class Cascade(NamedTuple):
+    """Result of solve(): per-section arrays, index i = section i."""
+    A: np.ndarray            # coefficient of exp(-alpha*s) at the left end
+    B: np.ndarray            # coefficient of exp(+alpha*s) at the left end
+    gamma_right: np.ndarray  # backward / forward ratio at the right end
+    alpha: np.ndarray
+    Z: np.ndarray
+
+
+def solve(f, sections):
+    """Amplitudes (A_i, B_i) in every section for a unit wave incident from the left.
+
+    A_i and B_i are the coefficients of exp(-alpha*s) and exp(+alpha*s) at the left end of
+    section i (for the first section, at its right end, which is the first interface).
+    The first section holds (1, R) and the last (T, 0).
+
+    Instead of multiplying transfer matrices, which contain exp(+alpha*l) and overflow for
+    long sections in cutoff, we carry the ratio gamma = B / A from right to left and then
+    the forward amplitude from left to right. Only exp(-alpha*l), with |exp(-alpha l)| <= 1,
+    appears, so the cascade is stable for any length.
+
+    Returns a Cascade.
+    """
+    n = len(sections)
+    P = [te10_alpha_Z(f, s) for s in sections]
+    decay = [np.exp(-P[i][0] * sections[i].length) for i in range(n)]
+
+    # Right-to-left sweep: gamma_left[i] = B_i / A_i at the left end of section i.
+    gamma_left = np.zeros(n, complex)
+    gamma_right = np.zeros(n, complex)     # b / a at the right end of section i
+    trans = np.zeros(n, complex)           # A_{i+1} / a_i across the interface
+    for i in range(n - 2, -1, -1):
+        r = P[i][1] / P[i + 1][1]
+        gamma_right[i], trans[i] = _interface(r, gamma_left[i + 1])
+        # inside section i: b = B exp(+alpha*l), a = A exp(-alpha*l)  ->  B/A = (b/a) exp(-2*alpha*l)
+        gamma_left[i] = gamma_right[i] * decay[i] ** 2 if i > 0 else gamma_right[i]
+
+    # Left-to-right sweep for the forward amplitudes.
+    A = np.zeros(n, complex)
+    A[0] = 1.0
+    a_right = 1.0                           # forward amplitude at the first interface
+    for i in range(n - 1):
+        A[i + 1] = trans[i] * a_right
+        a_right = A[i + 1] * decay[i + 1]
+    B = gamma_left * A
+    # P is a list of (alpha, Z) pairs, one per section; zip(*P) transposes it
+    # into one tuple of all alphas and one of all Zs, each turned into an array.
+    alpha, Z = (np.array(v) for v in zip(*P))
+    return Cascade(A, B, gamma_right, alpha, Z)
+
+
+def transmission(f, sections):
+    """Return (T, R): E-field amplitude ratios of the TE10 mode in the output and input sections.
+
+    When input and output sections are equal, |T|^2 and |R|^2 are the power coefficients.
+    """
+    sol = solve(f, sections)
+    return sol.A[-1], sol.B[0]
+
