@@ -455,10 +455,10 @@ Both exponents have $\mathrm{Re} \le 0$ over the whole section.
 **Step 4: what the profiles show.**
 
 - Fig. 2b of Baena (section 4 infinitely long): $|E|$ decays along $l_2$, grows along $l_3$ and is back to its initial value at $y = 2l_3$.
-- Why an evanescent section must hold both exponentials. In section 2 below cutoff, $\alpha$ is real and $Z_2 = -iX$ is purely imaginary. The time-averaged power flux is $P = \tfrac12\mathrm{Re}\{E_z H_x^*\}$. Using (2.1), the $|A|^2$ and $|B|^2$ terms are real and get divided by the imaginary $Z_2^*$, so they drop out of the real part. Only the cross term survives:
+- Why an evanescent section must hold both exponentials. In section 2 below cutoff, $\alpha$ is real and $Z_2 = -iX$ is purely imaginary. The time-averaged power flux is $P = \tfrac12\mathrm{Re}\{E_z H_x^{\ast}\}$. Using (2.1), the $|A|^2$ and $|B|^2$ terms are real and get divided by the imaginary $Z_2^{\ast}$, so they drop out of the real part. Only the cross term survives:
 
 $$
-P = \frac{\mathrm{Im}\{B\,A^*\}}{X}.
+P = \frac{\mathrm{Im}\{B\,A^{\ast}\}}{X}.
 $$
 
   A pure decaying wave ($B = 0$) carries no power. Power gets through a section in cutoff only if both the decaying and the growing parts are present. Their sum is what makes the profile in Fig. 2a more complicated than "decay–growth–decay". With the $\varepsilon = 2$ feed, $|E|$ actually goes growth–decay–growth–decay. This is still to be compared with Baena Fig. 2a.

@@ -19,11 +19,11 @@ The algorithm is derived in Sections [2](physics.md#2-cascade-of-sections-transm
 
 $$
 \begin{aligned}
-&u^* = -\frac{b}{2c} = \frac{1}{2}\,\frac{s_0 - s_2}{s_0 - 2 s_1 + s_2},
+&u^{\ast} = -\frac{b}{2c} = \frac{1}{2}\,\frac{s_0 - s_2}{s_0 - 2 s_1 + s_2},
 \\
-&f_\text{peak} = f_1 + u^*\Delta f,
+&f_\text{peak} = f_1 + u^{\ast}\Delta f,
 \\
-&s_\text{peak} = s_1 - \tfrac14 (s_0 - s_2)\,u^* .
+&s_\text{peak} = s_1 - \tfrac14 (s_0 - s_2)\,u^{\ast} .
 \end{aligned}
 $$
 
