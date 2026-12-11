@@ -12,14 +12,7 @@ import numpy as np
 from wgsim import layers, plotting, results
 from wgsim import materials as M
 from wgsim.config import IDEAL as p
-from wgsim.layers import Section
-
-
-def device(m3, l4=p.l4):
-    out = [Section(p.a, eps=p.eps_feed), Section(p.a, p.l2), Section(p.a, p.l3, m3, m3, m3)]
-    if l4 is None:                       # semi-infinite empty section 4
-        return out + [Section(p.a)]
-    return out + [Section(p.a, l4), Section(p.a, eps=p.eps_feed)]
+from wgsim.devices import ideal_device as device
 
 
 def main():
@@ -42,12 +35,12 @@ def main():
     ax1.set_title("(a) finite device", loc="left")
     ax1.legend()
 
-    E_inf = layers.field_profile(p.f, device(-1.0, l4=None), y)
+    E_inf = layers.field_profile(p.f, device(-1.0, l4=float("inf")), y)
     ax2.plot(y * 1e3, np.abs( E_inf ), color=plotting.RAMP[0], label="lossless")
     ax2.axvline(2 * p.l3 * 1e3, color=plotting.REFERENCE, lw=0.8, ls=":")
     ax2.set_title(r"(b) $l_4 \to \infty$", loc="left")
-    ratio = abs( layers.field_profile(p.f, device(-1.0, l4=None), [2 * p.l3])[0] ) / \
-        abs( layers.field_profile(p.f, device(-1.0, l4=None), [0.0])[0] )
+    ratio = abs( layers.field_profile(p.f, device(-1.0, l4=float("inf")), [2 * p.l3])[0] ) / \
+        abs( layers.field_profile(p.f, device(-1.0, l4=float("inf")), [0.0])[0] )
 
     path = plotting.save(fig, "f1_field_profiles")
     results.save("f1_field_profiles", {"f_Hz": p.f, "abs_T": out, "E(2 l3)/E(0), l4 infinite": ratio})

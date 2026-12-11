@@ -38,6 +38,6 @@ def save(fig, name, folder="figures"):
     """Save fig as folder/name.pdf (creating the folder) and return the path."""
     path = Path(folder) / f"{name}.pdf"
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path)
+    fig.savefig(path, metadata={"CreationDate": None})   # no timestamp, so reruns give identical files
     plt.close(fig)
     return path

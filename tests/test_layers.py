@@ -12,6 +12,7 @@ from wgsim import layers
 from wgsim import materials as M
 from wgsim.config import EXPERIMENT, Z0, IDEAL
 from wgsim.layers import Section
+from wgsim.devices import experiment_device, ideal_device
 
 
 def test_cutoff_empty_24mm_guide():
@@ -77,26 +78,6 @@ def test_lhm_has_same_alpha_as_vacuum():
 
 
 # ---- Cascade of sections: acceptance tests (Baena et al. Figs. 2, 3 and 9) ----
-
-
-def ideal_device(m3):
-    """Ideal device of Baena et al. Fig. 2a, with section 3 filled with eps = mu = m3.
-
-    Feeds filled with eps_feed = 2, empty sections l2 = l4 = 15 mm and l3 = 30 mm, all 24 mm wide.
-    """
-    p = IDEAL
-    return [Section(p.a, eps=p.eps_feed), Section(p.a, p.l2),
-            Section(p.a, p.l3, m3, m3, m3), Section(p.a, p.l4), Section(p.a, eps=p.eps_feed)]
-
-
-def experiment_device(f, m=3):
-    """Measured device at frequency f: empty feeds of width a_feed, then l2, m cells of
-    metamaterial (eps_mtm, mu_xx from Eq. (9), mu_yy = 1) and l4 in the 24 mm guide."""
-    p = EXPERIMENT
-    l2, l3, l4 = p.lengths(m)
-    return [Section(p.a_feed), Section(p.a, l2), Section(p.a, l3, p.eps_mtm, M.mu_xx_lorentz(f)),
-            Section(p.a, l4), Section(p.a_feed)]
-
 
 def test_perfect_tunneling():
     """Ideal device with eps = mu = -1 in section 3, at 5 GHz (everything between the feeds in cutoff).
@@ -228,7 +209,7 @@ def test_field_restored_when_l4_is_infinite():
     it had at y = 0.
     """
     p = IDEAL
-    secs = [Section(p.a, eps=p.eps_feed), Section(p.a, p.l2), Section(p.a, p.l3, -1, -1, -1), Section(p.a)]
+    secs = ideal_device(-1, l4=float("inf"))
     E = np.abs(layers.field_profile(p.f, secs, [0.0, 2 * p.l3]))
     assert E[1] / E[0] == pytest.approx(1.0, abs=0.02)
 

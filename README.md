@@ -353,6 +353,8 @@ ideal device of Baena Fig. 2a ($a = 24$ mm, $l_2 = l_4 = 15$ mm, $l_3 = 30$ mm, 
 5 GHz), $|T| = 0.861$ for $\delta = 0.01$ and $0.287$ for $\delta = 0.1$. With section 3 empty
 instead, $|T| = 0.0179$.
 
+**Code**: the device of Baena Fig. 2a is `devices.ideal_device`.
+
 **Tests**: `test_perfect_tunneling` ($|T| = 1$, $|R| < 10^{-9}$), `test_losses`, `test_empty_section_3`.
 
 
@@ -440,7 +442,9 @@ are each met at one frequency inside the negative-$\mu$ band, but not at the sam
 frequency, $|T| = 1$ is reached at two nearby frequencies rather than one. With the cascade they are
 5.520 and 5.593 GHz.
 
-Tests: `test_double_peak_m3`.
+**Code**: `devices.experiment_device`.
+
+**Tests**: `test_double_peak_m3`.
 
 
 ### 6. Field profiles
