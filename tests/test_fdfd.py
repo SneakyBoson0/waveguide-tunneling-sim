@@ -74,3 +74,50 @@ def test_empty_guide_propagates_above_cutoff():
     phase = np.unwrap(np.angle(u[mid, k]))
     slope = np.polyfit(y[k], phase, 1)[0]
     assert slope == pytest.approx(beta, rel=0.005)    # forward wave exp(+i beta y)
+
+
+# ---- Waveguide device: FDFD against the cascade ----
+
+from wgsim import devices, extraction, geometries
+
+
+def test_walls_sit_on_grid_nodes():
+    """Metal walls must fall on grid nodes, otherwise the guide is effectively wider than intended.
+
+    At h = 0.25 mm the 24 mm sections are exactly 96 cells wide, and the 34.85 mm feed is rounded
+    to the nearest whole number of cells (34.75 mm). Every wall position is a multiple of h.
+    """
+    h = 0.25e-3
+    G = geometries.waveguide(devices.experiment_device_2d(), h)
+    assert G.widths[1:4] == pytest.approx([24e-3] * 3, abs=1e-12)
+    assert G.widths[0] == pytest.approx(34.75e-3, abs=1e-12)
+    for wall in (G.lo, G.hi):
+        assert np.allclose(wall / h, np.round(wall / h), atol=1e-9)
+
+
+@pytest.mark.slow
+def test_fdfd_matches_cascade_without_steps():
+    """Without width steps (all sections 24 mm, feeds filled with eps = 2) the problem is separable.
+
+    Only the TE10 mode is excited, so FDFD must give the same |S21| as the single-mode cascade at
+    5.50, 5.55 and 5.60 GHz, within 0.005 (measured difference about 0.001).
+    """
+    G = geometries.waveguide(devices.experiment_device_2d(steps=False, feed_eps=2.0), h=0.25e-3)
+    for f in (5.50e9, 5.55e9, 5.60e9):
+        secs = devices.experiment_device(f)
+        secs = [Section(24e-3, eps=2.0)] + secs[1:-1] + [Section(24e-3, eps=2.0)]
+        T = abs(layers.transmission(f, secs)[0])
+        assert abs(abs(extraction.s_parameters(G, f)[1]) - T) < 0.005
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("f", [5.52e9, 5.56e9])
+def test_energy_balance_with_steps(f):
+    """With the real width steps and no losses, |S11|^2 + |S21|^2 = 1 for the TE10 mode.
+
+    The higher-order modes excited at the steps are evanescent in every section, so no power
+    leaves in them. Tolerance 1e-4 (measured about 1e-6), on a coarse h = 0.5 mm grid.
+    """
+    G = geometries.waveguide(devices.experiment_device_2d(), h=0.5e-3)
+    S11, S21 = extraction.s_parameters(G, f)
+    assert abs(S11) ** 2 + abs(S21) ** 2 == pytest.approx(1.0, abs=1e-4)

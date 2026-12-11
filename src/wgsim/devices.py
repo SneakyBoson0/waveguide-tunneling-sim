@@ -25,3 +25,17 @@ def experiment_device(f, m=3, p=EXPERIMENT, gamma=0.0):
     mu = M.mu_xx_lorentz(f, p.f0, p.df, gamma)
     return [Section(p.a_feed), Section(p.a, l2), Section(p.a, l3, p.eps_mtm, mu),
             Section(p.a, l4), Section(p.a_feed)]
+
+
+def experiment_device_2d(m=3, p=EXPERIMENT, steps=True, feed_eps=1.0, gamma=0.0):
+    """Section dicts of the measured device for the FDFD grid (wgsim.geometries.waveguide).
+
+    mu_xx is a function of f. steps=False makes the feeds as narrow as the central guide; then the
+    problem is separable and must agree with the cascade (with feed_eps > 1 so the feeds propagate).
+    """
+    l2, l3, l4 = p.lengths(m)
+    feed = dict(width=p.a_feed if steps else p.a, length=0.0, eps=feed_eps, mu_xx=1.0, mu_yy=1.0)
+    empty = dict(width=p.a, eps=1.0, mu_xx=1.0, mu_yy=1.0)
+    mtm = dict(width=p.a, length=l3, eps=p.eps_mtm, mu_yy=1.0,
+               mu_xx=lambda f: M.mu_xx_lorentz(f, p.f0, p.df, gamma))
+    return [feed, {**empty, "length": l2}, mtm, {**empty, "length": l4}, feed]

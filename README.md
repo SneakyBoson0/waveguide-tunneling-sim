@@ -611,7 +611,7 @@ The physics above is solved with two independent methods. Each one is checked ag
 | Method | Used for | Code |
 |---|---|---|
 | Layered (single-mode) solver | Waveguide spectra and field profiles, slab transfer function | `layers.py`, `spectra.py` |
-| 2D finite differences (FDFD) | Waveguide with the real width steps | `fdfd2d.py` |
+| 2D finite differences (FDFD) | Waveguide with the real width steps | `fdfd2d.py`, `geometries.py`, `extraction.py` |
 
 
 ### M1. Layered solver in practice
@@ -696,6 +696,10 @@ where the $s$ factors come from the PML (M3.5) and are 1 outside it. The sparse 
 
 On a perfect conductor the tangential $E$ vanishes, so $u = 0$ on and outside the metal (Dirichlet condition). Those nodes are simply removed from the system.
 
+At a width step the wall changes position from one cell column to the next. A node is kept only if it lies **strictly inside** the guide in **both** cell columns next to it. This puts the metal faces of the steps (the short walls normal to $y$) on the right nodes, too.
+
+**Walls on nodes.** Every wall must fall on a node, so on a uniform grid every width is a whole number of cells. For the values of $h$ we use the 24 mm guide is exact, but the 34.85 mm feed is rounded to the nearest multiple of $h$: 34.75 mm for $h = 0.25$ mm, and 34.8 mm for $h = 0.4$, 0.2 and 0.1 mm. The error is at most $h/2$ and disappears as $h \to 0$. In the single-mode model, a feed 0.1 mm narrower moves the peaks by about 0.3 MHz.
+
 #### M3.5 Open ends: perfectly matched layer (PML)
 
 **Step 1: stretched coordinates.** Inside a layer of thickness $L$ at the end of the grid, replace $\partial_y \to \frac{1}{s(y)}\partial_y$ with
@@ -724,6 +728,36 @@ The outer edge of the grid is a zero-flux (Neumann) boundary, hidden behind the 
 
 #### M3.6 Sources
 
-A discrete delta function is $1/h$ per dimension, so a source row $q(x)\,\delta(y - y_s)$ becomes $q_{i,j_s} = q(x_i)/h$ on the nodes of row $j_s$.
+A discrete delta function is $1/h$ per dimension.
 
-**Code**: `fdfd2d.assemble`, `fdfd2d.solve`.
+- **Waveguide:** a source row $q = \sin(\pi x/a)\,\delta(y - y_s)$ in the input feed launches the TE10 mode, so $q_{i,j_s} = \sin(\pi x_i/a)/h$.
+
+#### M3.7 From the field to $S_{21}$ and $S_{11}$
+
+**Step 1: project on the mode.** In a guide of width $a$ any field is $E_z = \sum_n c_n(y)\sin(n\pi x/a)$. The modes are orthogonal, $\int_0^a \sin(n\pi x/a)\sin(m\pi x/a)\,dx = \tfrac a2\delta_{nm}$, so
+
+$$
+c_1(y) = \frac{2}{a}\int_0^a E_z(x, y)\sin\frac{\pi x}{a}\,dx .
+$$
+
+The projection removes the higher-order modes excited at the steps. They are in cutoff anyway, and the monitors are placed far from the steps.
+
+**Step 2: normalize with a reference run.** Solve twice: the device, and a straight guide filled with the input feed everywhere. In the reference, the monitors see only the incident wave. Then
+
+$$
+\begin{aligned}
+&S_{21} = \frac{c_1^\text{device}(y_\text{out})}{c_1^\text{ref}(y_\text{out})},
+\\
+&S_{11} = \frac{c_1^\text{device}(y_\text{in}) - c_1^\text{ref}(y_\text{in})}{c_1^\text{ref}(y_\text{in})} .
+\end{aligned}
+$$
+
+This cancels the source normalization and the propagation phase in the feeds.
+
+**Code**: `fdfd2d.assemble`, `fdfd2d.solve`; `geometries.waveguide`, `geometries.material_maps`, `extraction.s_parameters`.
+
+
+### M4. How the methods check each other
+
+- Layered solver: perfect tunneling, energy balance $|T|^2 + |R|^2 = 1$, independence from the root of $\alpha$, and agreement with the reference code to $2\times10^{-15}$.
+- FDFD: the attenuation and phase of a mode in a uniform guide match $\alpha$ and $\beta$ from Eq. (1.4). Without width steps the problem is separable, so FDFD must reproduce the cascade.
