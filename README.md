@@ -436,15 +436,20 @@ and $\mu_{xx}(f)$ from Section 4.
 
 **Step 1: the two conditions now depend on frequency.** Sections 2 and 4 are identical, so
 $Z_2 = Z_4$ holds automatically. The remaining conditions of (3.1), $Z_2 = Z_3$ and $\Sigma = 0$,
-are each met at one frequency inside the negative-$\mu$ band, but not at the same one.
+are each met at one frequency inside the negative-$\mu$ band, but not at the same one. For $m = 3$:
+
+- $Z_2 = Z_3$ at 5.534 GHz,
+- $\Sigma = 0$ at 5.498 GHz.
 
 **Step 2: two frequencies give two peaks.** Because the two conditions are not met at the same
 frequency, $|T| = 1$ is reached at two nearby frequencies rather than one. With the cascade they are
 5.520 and 5.593 GHz.
 
-**Code**: `devices.experiment_device`.
+**Step 3: the peaks merge.** As $l_3$ grows, the two frequencies approach each other and the peaks merge. With the paper's parameters this happens between $l_3 = 3.3d$ and $3.4d$. For $m = 4$ and $m = 5$ there is only one peak, below 1 (0.79 at 5.554 GHz and 0.36 at 5.577 GHz).
 
-**Tests**: `test_double_peak_m3`.
+**Code**: `devices.experiment_device`, `spectra.s21`, `spectra.refined_peaks`, `spectra.matching_conditions`.
+
+**Tests**: `test_double_peak_m3`, `tests/test_spectra.py`.
 
 
 ### 6. Field profiles
@@ -597,3 +602,35 @@ The resolution improves only logarithmically as the losses go down. The deviatio
 **Code**: `layers.t_slab`.
 
 **Tests**: vacuum slab gives free propagation; perfect lens $t\,e^{i\beta_0 d} = 1$ up to $k_x = 5k_0$; the $k_t$ where $F = 0.5$ is within 6 % of $\ln(2/\delta)/d$ for $\delta = 10^{-2}$ and $10^{-3}$.
+
+
+## Numerical methods
+
+The physics above is solved with a layered single-mode solver, checked against exact results before it is used for a figure.
+
+| Method | Used for | Code |
+|---|---|---|
+| Layered (single-mode) solver | Waveguide spectra and field profiles, slab transfer function | `layers.py`, `spectra.py` |
+
+
+### M1. Layered solver in practice
+
+The algorithm is derived in Sections 2 and 6. Here are three practical points.
+
+**Sampling near the resonance.** Without damping, $\mu_{xx}$ is infinite at $f_0$ and zero at $f_0 + \delta f$. At the zero, $\alpha_3 = Z_3 = 0$ and the interface formula divides by zero. A round frequency grid hits both values exactly, so any frequency within 1 kHz of them is moved up by 1 kHz.
+
+**Peak positions.** The two peaks of the measured device are only about 73 MHz apart. Instead of a very fine grid, each local maximum $s_1$ (with neighbours $s_0$, $s_2$ on a grid of step $\Delta f$) is refined with the parabola through the three points. Write the parabola as $s(u) = s_1 + bu + cu^2$, with $u$ in grid steps. Fitting $u = -1, 0, 1$ gives $b = (s_2 - s_0)/2$ and $c = (s_0 - 2s_1 + s_2)/2$. The vertex is at
+
+$$
+\begin{aligned}
+&u^* = -\frac{b}{2c} = \frac{1}{2}\,\frac{s_0 - s_2}{s_0 - 2 s_1 + s_2},
+\\
+&f_\text{peak} = f_1 + u^*\Delta f,
+\\
+&s_\text{peak} = s_1 - \tfrac14 (s_0 - s_2)\,u^* .
+\end{aligned}
+$$
+
+**Matching frequencies.** The two conditions of Baena Eq. (6) are found separately with a root finder (Brent's method). With the default root of Section 1.3 they read $Z_2 + Z_3 = 0$ and $\alpha_2(l_2 + l_4) - \alpha_3 l_3 = 0$, because the growing root flips the signs of $\alpha_3$ and $Z_3$. In cutoff both impedances are imaginary, so only the imaginary part of $Z_2 + Z_3$ is solved for.
+
+**Code**: `spectra.s21`, `spectra.refined_peaks`, `spectra.matching_conditions`.
