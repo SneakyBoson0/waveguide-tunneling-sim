@@ -606,11 +606,12 @@ The resolution improves only logarithmically as the losses go down. The deviatio
 
 ## Numerical methods
 
-The physics above is solved with a layered single-mode solver, checked against exact results before it is used for a figure.
+The physics above is solved with two independent methods. Each one is checked against another one, or against an exact result, before it is used for a figure.
 
 | Method | Used for | Code |
 |---|---|---|
 | Layered (single-mode) solver | Waveguide spectra and field profiles, slab transfer function | `layers.py`, `spectra.py` |
+| 2D finite differences (FDFD) | Waveguide with the real width steps | `fdfd2d.py` |
 
 
 ### M1. Layered solver in practice
@@ -634,3 +635,95 @@ $$
 **Matching frequencies.** The two conditions of Baena Eq. (6) are found separately with a root finder (Brent's method). With the default root of Section 1.3 they read $Z_2 + Z_3 = 0$ and $\alpha_2(l_2 + l_4) - \alpha_3 l_3 = 0$, because the growing root flips the signs of $\alpha_3$ and $Z_3$. In cutoff both impedances are imaginary, so only the imaginary part of $Z_2 + Z_3$ is solved for.
 
 **Code**: `spectra.s21`, `spectra.refined_peaks`, `spectra.matching_conditions`.
+
+
+### M3. Two-dimensional finite differences (FDFD)
+
+#### M3.1 The equation
+
+The waveguide seen from the top obeys
+
+$$
+\partial_x\!\left(a_x\,\partial_x u\right) + \partial_y\!\left(a_y\,\partial_y u\right) + k_0^2\,e\,u = -q .
+\tag{M.1}
+$$
+
+- Waveguide: $u = E_z$, $a_x = 1/\mu_{yy}$, $a_y = 1/\mu_{xx}$, $e = \varepsilon$. This is Eq. (1.3) with a source.
+
+#### M3.2 Grid
+
+The grid is uniform with step $h$. Materials live on **cells**, an array of shape $(N_x, N_y)$. Unknowns live on **nodes**, an array of shape $(N_x + 1, N_y + 1)$, with node $(i, j)$ at $(ih, jh)$. So every material interface runs along grid lines, and nodes sit on the interfaces.
+
+#### M3.3 Discretization by integrating over the dual cell
+
+**Step 1: the dual cell.** Around node $(i, j)$ take the square $[x_{i-1/2}, x_{i+1/2}] \times [y_{j-1/2}, y_{j+1/2}]$ of side $h$. It overlaps the four cells that touch the node, a quarter of each.
+
+**Step 2: integrate the x term.** By the fundamental theorem of calculus,
+
+$$
+\iint \partial_x(a_x\,\partial_x u)\,dx\,dy = \int_{y_{j-1/2}}^{y_{j+1/2}} \Big[a_x\,\partial_x u\Big]_{x_{i-1/2}}^{x_{i+1/2}} dy .
+$$
+
+On the right face $x = x_{i+1/2}$, $\partial_x u \approx (u_{i+1,j} - u_{i,j})/h$. That face crosses two cells, half its length in each, so $\int a_x\,dy = h \cdot \tfrac12(a_x^{\text{cell}\,1} + a_x^{\text{cell}\,2})$. Therefore **$a_x$ on an x-link is the mean of the two cells that share that link**. The same holds for $a_y$ on a y-link.
+
+Physically, $a_x\partial_x u$ is proportional to $H_y$ (Eq. 1.1), which is tangential, and so continuous, across interfaces normal to $y$. Along the face it sees the two cells side by side, like two parallel conductances, which gives the arithmetic mean.
+
+**Step 3: integrate the mass term.** $u = E$ is tangential to every interface, so it is continuous and nearly constant over the dual cell. Then $\iint k_0^2 e\,u \approx k_0^2 u_{i,j}\iint e = k_0^2 u_{i,j}\,h^2\,\bar e$, where **$\bar e$ is the mean of the four surrounding cells**.
+
+**Step 4: the five-point stencil.** Dividing everything by $h^2$:
+
+$$
+\frac{a_{x,i+\frac12}(u_{i+1,j} - u_{i,j}) - a_{x,i-\frac12}(u_{i,j} - u_{i-1,j})}{h^2} +
+\frac{a_{y,j+\frac12}(u_{i,j+1} - u_{i,j}) - a_{y,j-\frac12}(u_{i,j} - u_{i,j-1})}{h^2} +
+k_0^2\,\bar e_{i,j}\,u_{i,j} = -q_{i,j} .
+$$
+
+Each row of the matrix has five non-zero entries.
+
+**Step 5: matrix form.** With $G_x$ the forward-difference matrix from nodes to x-links (divided by $h$), $\partial_x(a_x\partial_x u) \approx -G_x^{\mathsf T} A_x G_x u$. The transpose of a forward difference is minus a backward difference, which gives the minus sign. In the code:
+
+$$
+\begin{aligned}
+&L = -S_x G_x^{\mathsf T} \frac{A_x}{s_x} G_x - S_y G_y^{\mathsf T}\frac{A_y}{s_y} G_y + k_0^2\,\mathrm{diag}(\bar e),
+\\
+&L u = -q ,
+\end{aligned}
+$$
+
+where the $s$ factors come from the PML (M3.5) and are 1 outside it. The sparse system is solved with a direct solver (`scipy.sparse.linalg.spsolve`).
+
+#### M3.4 Metal walls (PEC)
+
+On a perfect conductor the tangential $E$ vanishes, so $u = 0$ on and outside the metal (Dirichlet condition). Those nodes are simply removed from the system.
+
+#### M3.5 Open ends: perfectly matched layer (PML)
+
+**Step 1: stretched coordinates.** Inside a layer of thickness $L$ at the end of the grid, replace $\partial_y \to \frac{1}{s(y)}\partial_y$ with
+
+$$
+\begin{aligned}
+&s = 1 + \frac{i\,\sigma(\rho)}{k_0},
+\\
+&\sigma = \sigma_\text{max}\left(\frac{\rho}{L}\right)^3 ,
+\end{aligned}
+$$
+
+where $\rho$ is the depth into the layer. Equation (M.1) becomes $\frac{1}{s}\partial_y\!\left(\frac{a_y}{s}\partial_y u\right)$, which is why $s$ appears at nodes ($S$) and at link centres ($A/s$) in the matrix.
+
+**Step 2: why it absorbs.** A wave $e^{iky}$ becomes $e^{ik\int s\,dy}$. Since $ik\int s\,dy = iky - \frac{k}{k_0}\int\sigma\,dy$, its amplitude drops by
+
+$$
+\exp\!\left(-\frac{k}{k_0}\int_0^L \sigma\,d\rho\right) = \exp\!\left(-\frac{k}{k_0}\,\frac{\sigma_\text{max} L}{4}\right).
+$$
+
+The code calls $\sigma_\text{max}L$ the strength, so a plane wave ($k = k_0$) crossing the layer once is damped by $e^{-\text{strength}/4}$. For a plane wave this is independent of frequency. Inside the layer the impedance is unchanged, so in the continuum there is no reflection at its entrance. On the grid the cubic profile keeps that reflection small.
+
+**Step 3: waveguide modes need a stronger layer.** For the TE10 mode, $k = \beta$, and near cutoff $\beta/k_0$ is small, so the mode is damped less than a plane wave. The reference code uses strength 12, which reflects about 2 % of the mode in the feed at 5.5 GHz. We use 40 (below 0.01 %).
+
+The outer edge of the grid is a zero-flux (Neumann) boundary, hidden behind the PML.
+
+#### M3.6 Sources
+
+A discrete delta function is $1/h$ per dimension, so a source row $q(x)\,\delta(y - y_s)$ becomes $q_{i,j_s} = q(x_i)/h$ on the nodes of row $j_s$.
+
+**Code**: `fdfd2d.assemble`, `fdfd2d.solve`.
