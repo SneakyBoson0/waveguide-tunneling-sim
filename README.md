@@ -17,7 +17,7 @@ Simulation of evanescent-wave amplification by left-handed media in a waveguide 
 
 ## Physics background
 
-We derived the formulas used by the code. "Baena Eq. (n)" refers to paper 1 above.
+We derived the formulas used by the code. "Baena Eq. (n)" refers to paper 1 above, and "Marqués Eq. (n)" to paper 2.
 
 
 ### 0. Conventions
@@ -33,6 +33,8 @@ We derived the formulas used by the code. "Baena Eq. (n)" refers to paper 1 abov
 
 **Geometry of the guide.** The guide has width $a$ along $x$ (walls at $x = 0$ and $x = a$), the wave propagates along $y$, and the electric field points along $z$. The material may be anisotropic, with a diagonal permeability whose relevant components are $\mu_{xx}$ and $\mu_{yy}$.
 
+
+Marqués uses $e^{+j\omega t}$. To translate any of their formulas, replace $j \to -i$.
 
 ### 1. The TE10 mode in a guide filled with an anisotropic medium
 
@@ -471,3 +473,123 @@ $$
 **Code**: `layers.field_profile`.
 
 **Tests**: continuity of $E$ at every interface, symmetric $|E|$ for perfect tunneling, $|E(2l_3)|/|E(0)| = 1$ for Fig. 2b.
+
+
+### 7. Transmission through a slab for one spatial frequency
+
+This section is the bridge to the lens. A line source radiates a spectrum of plane waves $e^{ik_x x}$. We need the transmission of one of them through a slab $0 < z < d$ of material $(\varepsilon, \mu)$, with vacuum on both sides.
+
+#### 7.1 Setup (TE: E along the line source)
+
+Let $E = E_y(z)\,e^{ik_x x}$ point along the source. The wave equation (1.3) with an isotropic medium gives $\partial_z^2 E_y + \beta^2 E_y = 0$, with
+
+$$
+\begin{aligned}
+&\beta_0 = \sqrt{k_0^2 - k_x^2}\ \ (\text{vacuum, } \mathrm{Im}\,\beta_0 \ge 0),
+\\
+&\beta = \sqrt{k_0^2\varepsilon\mu - k_x^2}\ \ (\text{slab}).
+\end{aligned}
+$$
+
+For $|k_x| > k_0$, $\beta_0$ is imaginary and the wave is evanescent. These are the waves that carry the sub-wavelength detail.
+
+**Boundary conditions.** Tangential $E$ is continuous. Tangential $H$ is $H_x \propto (1/\mu)\,\partial_z E_y$ by Faraday's law, as in (1.1). So the two continuous quantities are
+
+$$
+E_y \quad\text{and}\quad \Psi = \frac{1}{\mu}\partial_z E_y .
+$$
+
+#### 7.2 Derivation
+
+**Step 1: fields at the two faces.** On the left, $E = e^{i\beta_0 z} + r\,e^{-i\beta_0 z}$, so at $z = 0$: $E(0) = 1 + r$ and $\Psi(0) = i\beta_0(1 - r)$ (vacuum, $\mu = 1$). On the right, $E = t\,e^{i\beta_0 (z-d)}$, so at $z = d$: $E(d) = t$ and $\Psi(d) = i\beta_0 t$.
+
+**Step 2: propagate through the slab.** Inside the slab $E(z) = E(0)\cos\beta z + \dfrac{E'(0)}{\beta}\sin\beta z$, with $E'(0) = \mu\Psi(0)$. So
+
+$$
+\begin{aligned}
+&E(d) = E(0)\cos\beta d + \frac{\mu\Psi(0)}{\beta}\sin\beta d,
+\\
+&\Psi(d) = -\frac{\beta}{\mu}E(0)\sin\beta d + \Psi(0)\cos\beta d .
+\end{aligned}
+$$
+
+**Step 3: substitute.** Define $p = \beta/(\mu\beta_0)$, and write $u = 1 + r$, $v = 1 - r$ (so $u + v = 2$). Dividing the second equation by $i\beta_0$:
+
+$$
+\begin{aligned}
+&t = u\cos\beta d + \frac{i}{p}\,v\sin\beta d,
+\\
+&t = i p\,u\sin\beta d + v\cos\beta d .
+\end{aligned}
+$$
+
+**Step 4: solve.** Subtracting the two equations gives $u(\cos\beta d - ip\sin\beta d) = v(\cos\beta d - \tfrac{i}{p}\sin\beta d)$. Together with $u + v = 2$,
+
+$$
+\begin{aligned}
+&u = \frac{2(\cos\beta d - \tfrac{i}{p}\sin\beta d)}{D},
+\\
+&v = \frac{2(\cos\beta d - ip\sin\beta d)}{D},
+\\
+&D = 2\cos\beta d - i\left(p + \tfrac1p\right)\sin\beta d .
+\end{aligned}
+$$
+
+Put these in the first equation for $t$. The $\sin\cos$ terms cancel and $\cos^2 + \sin^2 = 1$ remains:
+
+$$
+\begin{aligned}
+&\boxed{\;t_{\text{slab}} = \frac{1}{\cos\beta d - \tfrac{i}{2}\left(p + \tfrac1p\right)\sin\beta d}\;},
+\\
+&p = \frac{\beta}{\mu\,\beta_0}\ \ (\text{TE}).
+\end{aligned}
+\tag{7.1}
+$$
+
+**TM (H along the source).** Repeat the same steps with $H$ in place of $E$. The continuous quantities become $H$ and $(1/\varepsilon)\partial_z H$, so $p = \beta/(\varepsilon\beta_0)$. This is the case of Marqués Eq. (6).
+
+**The root of β does not matter.** Changing $\beta \to -\beta$ flips $p$ and $\sin\beta d$ together, so (7.1) is unchanged.
+
+#### 7.3 Checks
+
+- **Vacuum slab** ($\varepsilon = \mu = 1$): $p = 1$, so $t = 1/(\cos\beta_0 d - i\sin\beta_0 d) = e^{i\beta_0 d}$. That is free propagation over $d$.
+- **Perfect lens** ($\varepsilon = \mu = -1$): $\beta^2 = \beta_0^2$. Take $\beta = \beta_0$; then $p = -1$, $p + 1/p = -2$, and
+
+  $$t = \frac{1}{\cos\beta_0 d + i\sin\beta_0 d} = e^{-i\beta_0 d}.$$
+
+  The slab *undoes* a propagation of length $d$ for every $k_x$, including the evanescent ones, where $e^{-i\beta_0 d}$ is growing. With the source at $z = 0$, the slab between $d/2$ and $3d/2$, and the image at $z = 2d$, the total factor is $e^{i\beta_0 d/2}\,e^{-i\beta_0 d}\,e^{i\beta_0 d/2} = 1$. This is the same amplification of evanescent waves as in Section 3.
+- **Link with the waveguide.** The TE10 mode $\sin(\pi x/a)$ is the sum of two plane waves with $k_x = \pm\pi/a$. For an isotropic medium, $\alpha^2$ in (1.4) is $(\pi/a)^2 - k_0^2\varepsilon\mu = -\beta^2$ with $k_x = \pi/a$, so $\alpha = -i\beta$. The guide is one spatial frequency of the slab problem.
+
+#### 7.4 Resolution limit with losses (Marqués Eq. (10))
+
+Let $\varepsilon = \mu = -1 + i\delta$ and take $k_x \gg k_0$, so $\beta \approx \beta_0 \approx i\kappa$ with $\kappa \approx k_x$.
+
+**Step 1.** $p \approx 1/\mu$, so
+
+$$
+p + \frac1p \approx \frac1\mu + \mu = \frac{1 + \mu^2}{\mu}
+= \frac{2 - 2i\delta - \delta^2}{-1 + i\delta} \approx -2 + \delta^2 .
+$$
+
+**Step 2.** Use $\cos(i\kappa d) = \cosh\kappa d$ and $\sin(i\kappa d) = i\sinh\kappa d$. The denominator of (7.1) becomes
+
+$$
+\cosh\kappa d + \tfrac12(-2 + \delta^2)\sinh\kappa d
+= e^{-\kappa d} + \frac{\delta^2}{4}\left(e^{\kappa d} - e^{-\kappa d}\right).
+$$
+
+**Step 3.** The first term gives the perfect image ($t \approx e^{\kappa d}$). It dominates while $e^{-\kappa d} > \tfrac{\delta^2}{4}e^{\kappa d}$, i.e. $e^{2\kappa d} < 4/\delta^2$:
+
+$$
+\begin{aligned}
+&k_{t,\max}\,d \approx \ln\frac{2}{\delta},
+\\
+&\Delta l \sim \frac{2\pi}{k_{t,\max}} = \frac{2\pi d}{\ln(2/\delta)} .
+\end{aligned}
+$$
+
+The resolution improves only logarithmically as the losses go down. The deviation from the ideal transfer function is measured by $F(k_t) = |t_{\text{slab}}\,e^{i\beta_0 d} - 1|$ (Marqués Eq. (11)).
+
+**Code**: `layers.t_slab`.
+
+**Tests**: vacuum slab gives free propagation; perfect lens $t\,e^{i\beta_0 d} = 1$ up to $k_x = 5k_0$; the $k_t$ where $F = 0.5$ is within 6 % of $\ln(2/\delta)/d$ for $\delta = 10^{-2}$ and $10^{-3}$.

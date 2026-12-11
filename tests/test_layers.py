@@ -231,3 +231,46 @@ def test_field_restored_when_l4_is_infinite():
     secs = [Section(p.a, eps=p.eps_feed), Section(p.a, p.l2), Section(p.a, p.l3, -1, -1, -1), Section(p.a)]
     E = np.abs(layers.field_profile(p.f, secs, [0.0, 2 * p.l3]))
     assert E[1] / E[0] == pytest.approx(1.0, abs=0.02)
+
+
+# ---- Slab transfer function (Marqués and Baena) ----
+
+def test_vacuum_slab_is_free_propagation():
+    """A slab of vacuum (eps = mu = 1) must give t = exp(i*beta0*d), plain propagation over d.
+
+    kx goes from 0 to 3 k0, so it covers propagating and evanescent waves. kx = k0 is skipped
+    because there beta0 = 0 and p = 0/0.
+    """
+    k0 = 2 * np.pi
+    kx = np.linspace(0, 3, 31) * k0
+    kx = kx[np.abs(kx - k0) > 1e-6]
+    t, b0 = layers.t_slab(kx, k0, 1.0, 1.0, 0.3)
+    assert t == pytest.approx(np.exp(1j * b0 * 0.3))
+
+
+def test_perfect_lens_transfer():
+    """Lossless slab with eps = mu = -1: t = exp(-i*beta0*d), so t*exp(i*beta0*d) = 1.
+
+    The slab undoes a propagation of length d for every kx up to 5 k0, including the
+    evanescent waves, where exp(-i*beta0*d) grows. This is the perfect lens.
+    """
+    k0 = 2 * np.pi
+    kx = np.linspace(0, 5, 50) * k0
+    t, b0 = layers.t_slab(kx, k0, -1 + 0j, -1 + 0j, 0.3)
+    assert np.allclose(t * np.exp(1j * b0 * 0.3), 1.0, atol=1e-6)
+
+
+@pytest.mark.parametrize("tan_delta", [1e-2, 1e-3])
+def test_resolution_limit_eq10(tan_delta):
+    """Resolution limit of a lossy lens (Marqués Eq. 10), TM polarization, d = 0.3 wavelengths.
+
+    With eps = -1 + i*delta the deviation F = |t*exp(i*beta0*d) - 1| reaches 0.5 near
+    kt_max = ln(2/delta) / d. The estimate is asymptotic, so a 6 % tolerance is allowed
+    (actual errors: 5.0 % for delta = 1e-2 and 2.7 % for delta = 1e-3).
+    """
+    k0, d = 2 * np.pi, 0.3
+    kt = np.linspace(0.01, 8, 8000) * k0
+    t, b0 = layers.t_slab(kt, k0, M.lossy_lhm(tan_delta), -1 + 0j, d, pol="TM")
+    F = np.abs(t * np.exp(1j * b0 * d) - 1)
+    kt_half = kt[np.argmax(F > 0.5)]
+    assert kt_half / k0 == pytest.approx(np.log(2 / tan_delta) / (k0 * d), rel=0.06)

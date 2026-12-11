@@ -153,3 +153,22 @@ def field_profile(f, sections, y):
     m = y >= edges[-1]                                   # output section, only the forward wave
     E[m] = sol.A[-1] * np.exp( -sol.alpha[-1] * ( y[m] - edges[-1] ) )
     return E
+
+
+def t_slab(kx, k0, eps, mu, d, pol="TE"):
+    """Transmission coefficient of a slab of thickness d for one spatial frequency kx.
+
+        t = 1 / [ cos(beta*d) - (i/2) (p + 1/p) sin(beta*d) ]
+
+    with beta0 = sqrt(k0^2 - kx^2) in vacuum (Im beta0 >= 0), beta = sqrt(k0^2 eps mu - kx^2)
+    in the slab, and p = beta / (mu beta0) for TE (E along the line source) or
+    p = beta / (eps beta0) for TM (H along the line source, Marqués and Baena Eq. 6).
+    t is an even function of beta, so the root taken for beta does not matter.
+    kx may be an array. Returns (t, beta0).
+    """
+    kx = np.asarray(kx, float)
+    beta0 = np.sqrt( k0**2 - kx**2 + 0j )
+    beta0 = np.where(beta0.imag < 0, -beta0, beta0)
+    beta = np.sqrt( k0**2 * eps * mu - kx**2 + 0j )
+    p = beta / ( ( mu if pol == "TE" else eps ) * beta0 )
+    return 1.0 / ( np.cos( beta * d ) - 0.5j * ( p + 1 / p ) * np.sin( beta * d ) ), beta0
