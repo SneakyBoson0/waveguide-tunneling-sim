@@ -44,3 +44,10 @@ def s_parameters(G, f, return_field=False):
     a_in, a_in_ref = te10_amplitude(G, u, G.y_in, 0), te10_amplitude(G, u_ref, G.y_in, 0)
     S = (( a_in - a_in_ref ) / a_in_ref, a_out / a_out_ref)
     return (S, u) if return_field else S
+
+
+def lens_field(G, pml_strength=40.0):
+    """FDFD field of a LensGrid (TE: E along the line source; x first index, z second). lambda = 1."""
+    k0 = 2 * np.pi
+    return fdfd2d.solve(k0, G.h, G.eps, G.inv_mu, G.inv_mu, G.source,
+                        n_pml=(G.n_pml, G.n_pml), pml_strength=pml_strength)

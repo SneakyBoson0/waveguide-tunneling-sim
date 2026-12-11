@@ -89,3 +89,34 @@ def material_maps(G, f, all_feed=False):
 
 def k0_of(f):
     return 2 * np.pi * f / C0
+
+
+@dataclass
+class LensGrid:
+    h: float
+    coords: np.ndarray      # node coordinates, the same along x and z (centred on the source)
+    eps: np.ndarray         # cell maps, shape (N, N)
+    inv_mu: np.ndarray
+    source: np.ndarray      # node array
+    n_pml: int
+    gap_to_pml: float       # distance from the slab's lateral end to the PML
+
+
+def lens(d, delta, h=0.01, L=3.0, L_pml=0.4, slab_half_width=1.2):
+    """Square grid of interior side L (wavelengths) plus a PML of thickness L_pml on every side.
+
+    Line source at the centre node (z = 0), slab of eps = mu = -1 + i*delta for d/2 < z < 3d/2 and
+    |x| < slab_half_width. A left-handed slab must not reach the PML: it should end at least
+    0.3 wavelengths before it (gap_to_pml).
+    """
+    n_pml = int(round( L_pml / h ))
+    N = int(round( L / h )) + 2 * n_pml
+    coords = ( np.arange(N + 1) - N / 2 ) * h
+    c = 0.5 * ( coords[1:] + coords[:-1] )                       # cell centres
+    in_slab = ( np.abs( c )[:, None] < slab_half_width ) & (( c > d / 2 ) & ( c < 1.5 * d ))[None, :]
+    m = -1 + 1j * delta
+    eps = np.where(in_slab, m, 1.0 + 0j)
+    inv_mu = np.where(in_slab, 1 / m, 1.0 + 0j)
+    source = np.zeros((N + 1, N + 1), complex)
+    source[N // 2, N // 2] = 1 / h**2                          # unit line source: u = (i/4) H0(k0*r) in vacuum
+    return LensGrid(h, coords, eps, inv_mu, source, n_pml, L / 2 - slab_half_width)

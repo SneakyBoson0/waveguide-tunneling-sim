@@ -612,7 +612,7 @@ The physics above is solved with three independent methods. Each one is checked 
 |---|---|---|
 | Layered (single-mode) solver | Waveguide spectra and field profiles, slab transfer function | `layers.py`, `spectra.py` |
 | Spectral reconstruction | Exact field of the lens | `spectral.py` |
-| 2D finite differences (FDFD) | Waveguide with the real width steps | `fdfd2d.py`, `geometries.py`, `extraction.py` |
+| 2D finite differences (FDFD) | Waveguide with the real width steps, lens without approximations | `fdfd2d.py`, `geometries.py`, `extraction.py` |
 
 
 ### M1. Layered solver in practice
@@ -676,9 +676,9 @@ Units: lengths in wavelengths ($\lambda = 1$, $k_0 = 2\pi$).
 
 ### M3. Two-dimensional finite differences (FDFD)
 
-#### M3.1 The equation
+#### M3.1 One equation for both problems
 
-The waveguide seen from the top obeys
+Both the waveguide (seen from the top) and the lens cross section obey
 
 $$
 \partial_x\!\left(a_x\,\partial_x u\right) + \partial_y\!\left(a_y\,\partial_y u\right) + k_0^2\,e\,u = -q .
@@ -686,6 +686,7 @@ $$
 $$
 
 - Waveguide: $u = E_z$, $a_x = 1/\mu_{yy}$, $a_y = 1/\mu_{xx}$, $e = \varepsilon$. This is Eq. (1.3) with a source.
+- Lens: $u = E_y$ (along the line source), $a_x = 1/\mu_{zz}$, $a_y = 1/\mu_{xx}$, $e = \varepsilon$, and the second coordinate plays the role of $z$.
 
 #### M3.2 Grid
 
@@ -761,6 +762,8 @@ The code calls $\sigma_\text{max}L$ the strength, so a plane wave ($k = k_0$) cr
 
 **Step 3: waveguide modes need a stronger layer.** For the TE10 mode, $k = \beta$, and near cutoff $\beta/k_0$ is small, so the mode is damped less than a plane wave. The reference code uses strength 12, which reflects about 2 % of the mode in the feed at 5.5 GHz. We use 40 (below 0.01 %) and check that 80 gives the same peaks.
 
+**Step 4: keep left-handed media out of the layer.** A standard PML does not absorb correctly in a medium with $\varepsilon, \mu < 0$. If the slab reaches the layer, the solution can be dominated by fields at the boundary. The lens slab therefore ends at least $0.3\lambda$ before the PML.
+
 The outer edge of the grid is a zero-flux (Neumann) boundary, hidden behind the PML.
 
 #### M3.6 Sources
@@ -768,6 +771,7 @@ The outer edge of the grid is a zero-flux (Neumann) boundary, hidden behind the 
 A discrete delta function is $1/h$ per dimension.
 
 - **Waveguide:** a source row $q = \sin(\pi x/a)\,\delta(y - y_s)$ in the input feed launches the TE10 mode, so $q_{i,j_s} = \sin(\pi x_i/a)/h$.
+- **Lens:** a point source $q = \delta(x)\delta(z)$ at the centre node, $q = 1/h^2$. In vacuum the solution is $\tfrac{i}{4}H_0^{(1)}(k_0\rho)$, the same normalization as in M2, so the two methods can be compared directly.
 
 #### M3.7 From the field to $S_{21}$ and $S_{11}$
 
@@ -791,11 +795,12 @@ $$
 
 This cancels the source normalization and the propagation phase in the feeds.
 
-**Code**: `fdfd2d.assemble`, `fdfd2d.solve`; `geometries.waveguide`, `geometries.material_maps`, `extraction.s_parameters`.
+**Code**: `fdfd2d.assemble`, `fdfd2d.solve`; `geometries.waveguide`, `geometries.material_maps`, `extraction.s_parameters`; `geometries.lens`, `extraction.lens_field`.
 
 
 ### M4. How the methods check each other
 
 - Layered solver: perfect tunneling, energy balance $|T|^2 + |R|^2 = 1$, independence from the root of $\alpha$, and agreement with the reference code to $2\times10^{-15}$.
-- FDFD: the attenuation and phase of a mode in a uniform guide match $\alpha$ and $\beta$ from Eq. (1.4). Without width steps the problem is separable, so FDFD must reproduce the cascade.
+- FDFD: the attenuation and phase of a mode in a uniform guide match $\alpha$ and $\beta$ from Eq. (1.4). Without width steps the problem is separable, so FDFD must reproduce the cascade. In vacuum it must reproduce the Green's function.
+- Spectral method against FDFD for the lens.
 - Grid convergence: the FDFD peaks and dip of the measured device are computed at $h$ = 0.4, 0.2 and 0.1 mm (all three build the feed as 34.8 mm, so only $h$ changes). Each halving of $h$ shrinks the change by about 3.5, as expected for a second-order scheme.
