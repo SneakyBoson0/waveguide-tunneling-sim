@@ -77,3 +77,15 @@ def matching_conditions(m=3, p=EXPERIMENT):
         k = np.nonzero(np.sign( v[:-1] ) != np.sign( v[1:] ))[0]
         roots.append(brentq(g, grid[k[0]], grid[k[0] + 1], xtol=1.0))
     return tuple(roots)
+
+
+def refine_extremum(fun, f_guess, half_width, kind="max", tol=20e3):
+    """Frequency and value of the local maximum (or minimum) of fun(f) within f_guess +- half_width.
+
+    Bounded Brent search; use it when each evaluation is expensive (FDFD), instead of a fine sweep.
+    """
+    from scipy.optimize import minimize_scalar
+    sign = -1.0 if kind == "max" else 1.0
+    r = minimize_scalar(lambda f: sign * fun(f), bounds=(f_guess - half_width, f_guess + half_width),
+                        method="bounded", options={"xatol": tol})
+    return r.x, sign * r.fun

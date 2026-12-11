@@ -31,3 +31,15 @@ Talk: "The measured device is five sections: two feeds, two empty pieces in cuto
 Peaks are only searched in the mu < 0 band, and frequencies at f0 and f0 + df are nudged by 1 kHz.
 Z2 = Z3 and sum(alpha l) = 0 only have solutions with alpha3 on the growing branch.
 Talk: "The two conditions for perfect tunneling are met at 5.534 and 5.498 GHz, not at the same frequency, and that is why there are two peaks."
+
+## fdfd2d.py
+Solves d/dx(a_x du/dx) + d/dy(a_y du/dy) + k0^2 e u = -q on a square grid with sparse matrices.
+Materials are on cells, the field on nodes; coefficients at interfaces are averaged, metal walls are nodes fixed to zero, and open ends are stretched-coordinate PMLs.
+The same solver does the waveguide top view and the lens cross-section.
+Talk: "The 2D solver makes no single-mode assumption, so it sees the real width steps."
+
+## geometries.py and extraction.py
+geometries builds the grid for the device (sections centred, walls follow the steps and sit on grid nodes); extraction launches a TE10 wave and projects the field on sin(pi x / a) at two monitors.
+A second solve with the feed guide everywhere gives the incident wave, so S21 and S11 are ratios of projections.
+Without steps the FDFD agrees with the cascade to 0.001, and |S11|^2 + |S21|^2 = 1 to 1e-6.
+Talk: "We check the 2D solver against the 1D one where both must agree before trusting it where they differ."

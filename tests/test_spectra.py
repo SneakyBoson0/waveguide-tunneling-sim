@@ -82,3 +82,13 @@ def test_parabolic_refinement_finds_vertex():
     fs = np.linspace(0, 1, 11)
     f, s = spectra.refined_peaks(fs, 1 - ( fs - 0.43 ) ** 2)
     assert f[0] == pytest.approx(0.43) and s[0] == pytest.approx(1.0)
+
+
+def test_refine_extremum():
+    """Bounded search for the maximum of an expensive function, used for the FDFD peaks.
+
+    For a parabola with its top at 5.5123 GHz, starting 2.3 MHz away with a 5 MHz window, the
+    search must find the top within 20 kHz and the value 1.
+    """
+    f, v = spectra.refine_extremum(lambda f: -( f - 5.5123e9 ) ** 2 / 1e18 + 1, 5.51e9, 5e6)
+    assert f == pytest.approx(5.5123e9, abs=20e3) and v == pytest.approx(1.0)
