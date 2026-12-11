@@ -19,3 +19,15 @@ Each guide section carries one TE10 mode with E = A exp(-alpha s) + B exp(alpha 
 We sweep the ratio B/A from the output back to the input, then the forward amplitude from input to output; only decaying exponentials appear, so nothing overflows.
 The same file gives the field profile and the slab transmission t(kx) used for the lens.
 Talk: "A waveguide section in cutoff behaves like a slab for one evanescent plane wave, so one solver covers both papers."
+
+## devices.py
+Builds the list of sections for the ideal device (Fig. 2a, or 2b with l4 infinite) and for the measured device with m cells.
+The measured device at each frequency gets mu_xx(f) in section 3.
+In this 1D model the 34.85 mm to 24 mm width change only enters through the impedance of each section.
+Talk: "The measured device is five sections: two feeds, two empty pieces in cutoff and the metamaterial."
+
+## spectra.py
+|S21| over frequency, peak finding with a parabola through three points, and the two matching frequencies.
+Peaks are only searched in the mu < 0 band, and frequencies at f0 and f0 + df are nudged by 1 kHz.
+Z2 = Z3 and sum(alpha l) = 0 only have solutions with alpha3 on the growing branch.
+Talk: "The two conditions for perfect tunneling are met at 5.534 and 5.498 GHz, not at the same frequency, and that is why there are two peaks."
