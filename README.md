@@ -722,7 +722,7 @@ $$
 
 The code calls $\sigma_\text{max}L$ the strength, so a plane wave ($k = k_0$) crossing the layer once is damped by $e^{-\text{strength}/4}$. For a plane wave this is independent of frequency. Inside the layer the impedance is unchanged, so in the continuum there is no reflection at its entrance. On the grid the cubic profile keeps that reflection small.
 
-**Step 3: waveguide modes need a stronger layer.** For the TE10 mode, $k = \beta$, and near cutoff $\beta/k_0$ is small, so the mode is damped less than a plane wave. The reference code uses strength 12, which reflects about 2 % of the mode in the feed at 5.5 GHz. We use 40 (below 0.01 %).
+**Step 3: waveguide modes need a stronger layer.** For the TE10 mode, $k = \beta$, and near cutoff $\beta/k_0$ is small, so the mode is damped less than a plane wave. The reference code uses strength 12, which reflects about 2 % of the mode in the feed at 5.5 GHz. We use 40 (below 0.01 %) and check that 80 gives the same peaks.
 
 The outer edge of the grid is a zero-flux (Neumann) boundary, hidden behind the PML.
 
@@ -761,3 +761,4 @@ This cancels the source normalization and the propagation phase in the feeds.
 
 - Layered solver: perfect tunneling, energy balance $|T|^2 + |R|^2 = 1$, independence from the root of $\alpha$, and agreement with the reference code to $2\times10^{-15}$.
 - FDFD: the attenuation and phase of a mode in a uniform guide match $\alpha$ and $\beta$ from Eq. (1.4). Without width steps the problem is separable, so FDFD must reproduce the cascade.
+- Grid convergence: the FDFD peaks and dip of the measured device are computed at $h$ = 0.4, 0.2 and 0.1 mm (all three build the feed as 34.8 mm, so only $h$ changes). Each halving of $h$ shrinks the change by about 3.5, as expected for a second-order scheme.
