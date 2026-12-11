@@ -189,3 +189,45 @@ def test_double_peak_m3():
     peaks = fs[1:-1][is_peak] / 1e9
     assert len(peaks) == 2
     assert peaks == pytest.approx([5.520, 5.594], abs=3e-3)
+
+
+# ---- Field profiles (Baena et al. Fig. 2) ----
+
+def test_field_is_continuous_at_interfaces():
+    """E_z must be continuous at the four interfaces of the ideal device.
+
+    Ideal device with a slightly lossy section 3 (delta = 0.01), so A and B are generic
+    complex numbers. E is evaluated 1 nm to each side of every interface.
+    """
+    p = IDEAL
+    secs = ideal_device(M.lossy_lhm(0.01))
+    eps_y = 1e-9
+    for y0 in (0.0, p.l2, p.l2 + p.l3, p.l2 + p.l3 + p.l4):
+        left, right = layers.field_profile(p.f, secs, [y0 - eps_y, y0 + eps_y])
+        assert left == pytest.approx(right, rel=1e-6)
+
+
+def test_lossless_profile_is_symmetric_and_restored():
+    """Perfect tunneling (eps = mu = -1 in section 3): the field comes back to its initial value.
+
+    |E| at the end of section 4 equals |E| at y = 0. Since l2 = l4 and the device is
+    mirror-symmetric, |E| is also symmetric about the centre of section 3.
+    """
+    p = IDEAL
+    L = p.l2 + p.l3 + p.l4
+    y = np.linspace(0, L, 61)
+    E = np.abs(layers.field_profile(p.f, ideal_device(-1), y))
+    assert E[-1] == pytest.approx(E[0], rel=1e-9)
+    assert E == pytest.approx(E[::-1], rel=1e-6)
+
+
+def test_field_restored_when_l4_is_infinite():
+    """Baena Fig. 2b: section 4 extends to infinity, so there is no reflection from its end.
+
+    The field decays along l2, grows along l3, and at y = 2*l3 it is back to the value
+    it had at y = 0.
+    """
+    p = IDEAL
+    secs = [Section(p.a, eps=p.eps_feed), Section(p.a, p.l2), Section(p.a, p.l3, -1, -1, -1), Section(p.a)]
+    E = np.abs(layers.field_profile(p.f, secs, [0.0, 2 * p.l3]))
+    assert E[1] / E[0] == pytest.approx(1.0, abs=0.02)

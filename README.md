@@ -440,3 +440,34 @@ frequency, $|T| = 1$ is reached at two nearby frequencies rather than one. With 
 
 Tests: `test_double_peak_m3`.
 
+
+### 6. Field profiles
+
+Once `solve` has given $A_i$ and $B_i$ in every section, the field on the axis follows from (2.1).
+
+**Step 1: a common coordinate.** Put $y = 0$ at the first interface (start of section 2), and let the finite sections occupy consecutive intervals $[y_{i-1}, y_i)$. In section $i$, $s = y - y_{i-1}$.
+
+**Step 2: avoid the growing exponential.** Writing $B_i e^{+\alpha_i s}$ directly would again evaluate $e^{+\alpha l}$. Instead use the backward amplitude at the right end, $b_i = B_i e^{\alpha_i l_i}$ (which `solve` already gives as $\Gamma_{\text{right}}\,a_i$), and write
+
+$$
+E_z(s) = A_i e^{-\alpha_i s} + b_i\,e^{-\alpha_i (l_i - s)}, \qquad 0 \le s \le l_i .
+$$
+
+Both exponents have $\mathrm{Re} \le 0$ over the whole section.
+
+**Step 3: input and output guides.** For $y < 0$, $E_z = e^{-\alpha_1 y} + R\,e^{+\alpha_1 y}$. In the output guide there is only the forward wave, $T e^{-\alpha_n (y - y_{\text{end}})}$.
+
+**Step 4: what the profiles show.**
+
+- Fig. 2b of Baena (section 4 infinitely long): $|E|$ decays along $l_2$, grows along $l_3$ and is back to its initial value at $y = 2l_3$.
+- Why an evanescent section must hold both exponentials. In section 2 below cutoff, $\alpha$ is real and $Z_2 = -iX$ is purely imaginary. The time-averaged power flux is $P = \tfrac12\mathrm{Re}\{E_z H_x^*\}$. Using (2.1), the $|A|^2$ and $|B|^2$ terms are real and get divided by the imaginary $Z_2^*$, so they drop out of the real part. Only the cross term survives:
+
+$$
+P = \frac{\mathrm{Im}\{B\,A^*\}}{X}.
+$$
+
+  A pure decaying wave ($B = 0$) carries no power. Power gets through a section in cutoff only if both the decaying and the growing parts are present. Their sum is what makes the profile in Fig. 2a more complicated than "decay–growth–decay". With the $\varepsilon = 2$ feed, $|E|$ actually goes growth–decay–growth–decay. This is still to be compared with Baena Fig. 2a.
+
+**Code**: `layers.field_profile`.
+
+**Tests**: continuity of $E$ at every interface, symmetric $|E|$ for perfect tunneling, $|E(2l_3)|/|E(0)| = 1$ for Fig. 2b.

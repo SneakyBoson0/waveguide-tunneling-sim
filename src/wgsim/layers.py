@@ -125,3 +125,31 @@ def transmission(f, sections):
     sol = solve(f, sections)
     return sol.A[-1], sol.B[0]
 
+
+def field_profile(f, sections, y):
+    """Complex E(y) on the guide axis for a unit incident wave.
+
+    y = 0 is the first interface (start of section 2); y < 0 is the input section.
+    In a finite section the backward term B exp(+alpha*s) is written as
+    b exp(-alpha*(l - s)), with b its value at the right end, so nothing overflows.
+    """
+    y = np.asarray(y, float)
+    sol = solve(f, sections)
+    n = len(sections)
+    edges = np.concatenate([[0.0], np.cumsum([s.length for s in sections[1:-1]])])
+    E = np.zeros(y.shape, complex)
+
+    m = y < 0                                            # input section, s = y
+    E[m] = sol.A[0] * np.exp( -sol.alpha[0] * y[m] ) + sol.B[0] * np.exp( sol.alpha[0] * y[m] )
+
+    for i in range(1, n - 1):                            # finite sections
+        m = ( y >= edges[i - 1] ) & ( y < edges[i] )
+        s = y[m] - edges[i - 1]
+        al, l = sol.alpha[i], sections[i].length
+        a_right = sol.A[i] * np.exp( -al * l )
+        b_right = sol.gamma_right[i] * a_right
+        E[m] = sol.A[i] * np.exp( -al * s ) + b_right * np.exp( -al * ( l - s ) )
+
+    m = y >= edges[-1]                                   # output section, only the forward wave
+    E[m] = sol.A[-1] * np.exp( -sol.alpha[-1] * ( y[m] - edges[-1] ) )
+    return E
