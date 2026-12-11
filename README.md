@@ -606,11 +606,12 @@ The resolution improves only logarithmically as the losses go down. The deviatio
 
 ## Numerical methods
 
-The physics above is solved with two independent methods. Each one is checked against another one, or against an exact result, before it is used for a figure.
+The physics above is solved with three independent methods. Each one is checked against another one, or against an exact result, before it is used for a figure.
 
 | Method | Used for | Code |
 |---|---|---|
 | Layered (single-mode) solver | Waveguide spectra and field profiles, slab transfer function | `layers.py`, `spectra.py` |
+| Spectral reconstruction | Exact field of the lens | `spectral.py` |
 | 2D finite differences (FDFD) | Waveguide with the real width steps | `fdfd2d.py`, `geometries.py`, `extraction.py` |
 
 
@@ -635,6 +636,42 @@ $$
 **Matching frequencies.** The two conditions of Baena Eq. (6) are found separately with a root finder (Brent's method). With the default root of Section 1.3 they read $Z_2 + Z_3 = 0$ and $\alpha_2(l_2 + l_4) - \alpha_3 l_3 = 0$, because the growing root flips the signs of $\alpha_3$ and $Z_3$. In cutoff both impedances are imaginary, so only the imaginary part of $Z_2 + Z_3$ is solved for.
 
 **Code**: `spectra.s21`, `spectra.refined_peaks`, `spectra.matching_conditions`.
+
+
+### M2. Spectral reconstruction of the lens field
+
+**Step 1: the source as a sum of plane waves.** A unit line source along $y$ at the origin solves $\nabla^2 u + k_0^2 u = -\delta(x)\delta(z)$. Under $e^{-i\omega t}$ the outgoing solution is $u = \tfrac{i}{4}H_0^{(1)}(k_0\rho)$. To expand it in plane waves, Fourier transform in $x$: $u = \frac{1}{2\pi}\int \tilde u(k_x, z)\,e^{ik_x x}\,dk_x$. Then $\partial_z^2\tilde u + \beta_0^2\tilde u = -\delta(z)$, with $\beta_0 = \sqrt{k_0^2 - k_x^2}$. The outgoing solution is $\tilde u = C e^{i\beta_0 |z|}$ with $\mathrm{Im}\,\beta_0 \ge 0$ (decaying for $|k_x| > k_0$). Integrate the equation across $z = 0$: the derivative must jump by $-1$. It goes from $-i\beta_0 C$ just below to $+i\beta_0 C$ just above, a jump of $2i\beta_0 C$. So $2i\beta_0 C = -1$, i.e. $C = i/(2\beta_0)$:
+
+$$
+\tilde u(k_x, z) = \frac{i}{2\beta_0}\,e^{i\beta_0 |z|}.
+$$
+
+**Step 2: the slab replaces a vacuum thickness d.** In vacuum, a plane wave travelling from $z = 0$ to $z$ picks up $e^{i\beta_0 z}$. With the slab between $d/2$ and $3d/2$ it travels $z - d$ in vacuum and crosses the slab with $t_\text{slab}$ (Section 7). Multiple reflections between source and slab are neglected, as in Marqués. Behind the slab:
+
+$$
+\tilde E(k_x, z) = \frac{i}{2\beta_0}\,t_\text{slab}(k_x)\,e^{i\beta_0 (z - d)} .
+$$
+
+**Step 3: use the symmetry.** The integrand is even in $k_x$, so $e^{ik_x x} \to \cos(k_x x)$ and the integral over the whole line is twice the integral over $k_x > 0$:
+
+$$
+E(x, z) = \frac{1}{\pi}\int_0^\infty \tilde E(k_x, z)\cos(k_x x)\,dk_x .
+$$
+
+**Step 4: remove the singularity at $k_x = k_0$.** The factor $1/\beta_0$ is infinite there. Change variables:
+
+- propagating part, $k_x = k_0\sin\theta$ with $0 \le \theta \le \pi/2$: $\beta_0 = k_0\cos\theta$ and $dk_x = k_0\cos\theta\,d\theta$, so $dk_x/\beta_0 = d\theta$;
+- evanescent part, $k_x = k_0\cosh\psi$ with $\psi \ge 0$: $\beta_0 = ik_0\sinh\psi$ and $dk_x = k_0\sinh\psi\,d\psi$, so $dk_x/\beta_0 = -i\,d\psi$.
+
+Both integrands are now smooth, and the trapezoidal rule converges quickly. At $k_x = k_0$ exactly, $p$ is infinite and $t_\text{slab} \to 0$, which the code sets by hand.
+
+**Step 5: where to stop.** The evanescent integral is cut at $k_x = 150\,k_0$, far beyond the resolution limit $k_{t,\max} \approx \ln(2/\delta)/d$ of Section 7.4. Beyond that, $t_\text{slab}$ no longer amplifies and the factor $e^{i\beta_0(z-d)}$ kills the integrand.
+
+**Step 6: image width.** The width of the image is the full width at half maximum (FWHM) of $|E|^2$ on the image plane $z = 2d$, found by linear interpolation where the normalized intensity crosses 0.5. The estimate $2\pi d/\ln(2/\delta)$ of Marqués Eq. (10) is a length scale, not a FWHM, so the two are compared in trend, not in value.
+
+Units: lengths in wavelengths ($\lambda = 1$, $k_0 = 2\pi$).
+
+**Code**: `spectral.field`, `spectral.image`, `spectral.fwhm`.
 
 
 ### M3. Two-dimensional finite differences (FDFD)

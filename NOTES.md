@@ -43,3 +43,9 @@ geometries builds the grid for the device (sections centred, walls follow the st
 A second solve with the feed guide everywhere gives the incident wave, so S21 and S11 are ratios of projections.
 Without steps the FDFD agrees with the cascade to 0.001, and |S11|^2 + |S21|^2 = 1 to 1e-6.
 Talk: "We check the 2D solver against the 1D one where both must agree before trusting it where they differ."
+
+## spectral.py
+The image of a line source through a lossy slab, computed exactly as a sum over plane waves.
+Each plane wave is multiplied by t_slab(kx); a change of variables (kx = k0 sin theta, k0 cosh psi) removes the 1/beta0 singularity so a plain trapezoid rule converges.
+Also the FWHM of the image and the Marqués-Baena estimate 2 pi d / ln(2/delta).
+Talk: "Losses cut off the evanescent waves the slab can rebuild, and the image width follows."
